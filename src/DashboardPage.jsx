@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
+import ImageLibrary from './ImageLibrary';
+
 const example = `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Klinik Saya</title><style>body{font-family:sans-serif;margin:0;padding:4rem 2rem;color:#17352d}main{max-width:720px;margin:auto}h1{font-size:clamp(2.5rem,8vw,5rem);line-height:.95}</style></head><body><main><p>BUKA SETIAP HARI</p><h1>Klinik Saya</h1><p>Rawatan mesra untuk seluruh keluarga.</p></main></body></html>`;
 
@@ -19,8 +21,8 @@ Clinic profile:
 - Address: [FULL ADDRESS]
 - WhatsApp: [PHONE NUMBER]
 - Google Maps URL: [URL]
-- Logo URL: [URL OR LEAVE PLACEHOLDER]
-- Clinic photos: [IMAGE URLS OR LEAVE PLACEHOLDERS]
+- Logo URL: [PASTE URL FROM KLINI IMAGE LIBRARY]
+- Clinic photos: [PASTE URLS FROM KLINI IMAGE LIBRARY]
 - Patient reviews: [OPTIONAL REAL REVIEWS ONLY]
 
 Design direction:
@@ -96,6 +98,12 @@ export default function DashboardPage({ user }) {
     setStatus('Editor dikosongkan.');
   };
 
+  const insertImage = (image) => {
+    const imageHtml = `<img src="${location.origin}${image.url}" alt="${image.name.replace(/["<>]/g, '')}" loading="lazy">`;
+    setHtml((current) => current.includes('</body>') ? current.replace('</body>', `${imageHtml}\n</body>`) : `${current}\n${imageHtml}`);
+    setStatus('Kod gambar dimasukkan sebelum penutup body.');
+  };
+
   const logout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     location.href = '/';
@@ -132,6 +140,7 @@ export default function DashboardPage({ user }) {
                 <li>Tekan <strong>Padam HTML</strong>, kemudian <strong>Tampal HTML</strong>.</li>
               </ol>
             </details>
+            <ImageLibrary onInsert={insertImage} onStatus={setStatus} />
           </div>
 
           <label className='mt-7 block'>

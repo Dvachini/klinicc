@@ -6,9 +6,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { getPublicSite } from './controllers/sites.js';
+import { serveImage } from './controllers/images.js';
 import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
+import imagesRouter from './routes/images.js';
 import sitesRouter from './routes/sites.js';
+import { ensureBucket } from './storage.js';
 
 const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -19,6 +22,7 @@ app.use('/api', express.urlencoded({ extended: false, limit: '510kb' }));
 app.use('/api', express.json({ limit: '510kb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/images', imagesRouter);
 app.use('/api/sites', sitesRouter);
 
 app.use(helmet({
@@ -44,10 +48,11 @@ app.use((req, res, next) => {
   next();
 });
 app.use(express.static(path.join(root, 'dist')));
+app.get('/media/:id', serveImage);
 app.get('/:slug', getPublicSite);
 app.get('*path', (req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
 
-mongoose.connect(process.env.MONGODB_URI)
+Promise.all([mongoose.connect(process.env.MONGODB_URI), ensureBucket()])
   .then(() => app.listen(port, () => console.log(`klini listening on ${port}`)))
   .catch((error) => {
     console.error('MongoDB connection failed:', error.message);

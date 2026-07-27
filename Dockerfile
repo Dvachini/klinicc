@@ -10,7 +10,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --chown=node:node --from=build /app/node_modules ./node_modules
 COPY --chown=node:node --from=build /app/dist ./dist
-COPY --chown=node:node server.js site.js auth.js package.json ./
+COPY --chown=node:node server.js site.js auth.js images.js storage.js package.json ./
 COPY --chown=node:node controllers ./controllers
 COPY --chown=node:node middlewares ./middlewares
 COPY --chown=node:node models ./models

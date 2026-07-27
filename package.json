@@ -18,9 +18,12 @@
     "compression": "^1.8.1",
     "express": "^5.1.0",
     "helmet": "^8.1.0",
+    "minio": "^8.0.7",
     "mongoose": "^9.0.0",
+    "multer": "^2.2.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "sharp": "^0.35.3",
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
