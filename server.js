@@ -15,6 +15,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const port = process.env.PORT || 3000;
 
 app.use(compression());
+app.use('/api', express.urlencoded({ extended: false, limit: '510kb' }));
 app.use('/api', express.json({ limit: '510kb' }));
 app.use('/api/auth', authRouter);
 app.use('/api/admin', adminRouter);

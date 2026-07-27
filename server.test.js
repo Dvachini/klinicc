@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cleanSlug, validateSite } from './site.js';
+import { cleanSlug, prepareHtml, validateSite } from './site.js';
 
 test('cleanSlug accepts safe public paths', () => {
   assert.equal(cleanSlug(' Klinik Izzuddin '), 'klinik-izzuddin');
@@ -30,4 +30,11 @@ test('validateSite wraps Canva iframe into a responsive HTML document', () => {
 test('validateSite rejects plain text and content over storage limit', () => {
   assert.throws(() => validateSite({ slug: 'izzuddin', html: 'not html' }), /HTML or Canva embed/);
   assert.throws(() => validateSite({ slug: 'izzuddin', html: `<div>${'x'.repeat(500_001)}</div>` }), /500 KB/);
+});
+
+test('prepareHtml accepts preview HTML without requiring a slug', () => {
+  const html = prepareHtml('<style>body{color:red}</style><h1>Preview</h1>');
+  assert.match(html, /body\{color:red\}/);
+  assert.match(html, /<!doctype html>/i);
+  assert.throws(() => prepareHtml('plain text'), /HTML or Canva embed/);
 });

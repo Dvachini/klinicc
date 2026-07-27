@@ -1,5 +1,5 @@
 import Site from '../models/Site.js';
-import { validateSite } from '../site.js';
+import { prepareHtml, validateSite } from '../site.js';
 
 // GET /api/sites/mine
 const getSite = async (req, res) => {
@@ -30,6 +30,20 @@ const saveSite = async (req, res) => {
   }
 };
 
+// POST /api/sites/preview
+const previewSite = (req, res) => {
+  try {
+    const html = prepareHtml(req.body.html);
+    return res.type('html').set({
+      'Content-Security-Policy': "default-src https: data: blob: 'unsafe-inline' 'unsafe-eval'; frame-ancestors 'self'; form-action 'none'; base-uri 'none'",
+      'Cross-Origin-Resource-Policy': 'cross-origin',
+      'Cache-Control': 'no-store',
+    }).send(html);
+  } catch (error) {
+    return res.status(400).type('html').send(`<p style="font-family:sans-serif;padding:24px">${error.message}</p>`);
+  }
+};
+
 // GET /:slug
 const getPublicSite = async (req, res, next) => {
   if (!/^[a-z0-9-]{3,48}$/.test(req.params.slug)) return next();
@@ -42,4 +56,4 @@ const getPublicSite = async (req, res, next) => {
   }).send(site.html);
 };
 
-export { getPublicSite, getSite, saveSite };
+export { getPublicSite, getSite, previewSite, saveSite };

@@ -21,8 +21,7 @@ const wrapSnippet = (snippet) => `<!doctype html>
 <body>${snippet}</body>
 </html>`;
 
-export const validateSite = ({ slug, html = '' }) => {
-  const clean = cleanSlug(slug);
+export const prepareHtml = (html = '') => {
   const content = html.trim();
   const complete = /<html[\s>]/i.test(content) && /<\/html>/i.test(content);
 
@@ -32,5 +31,10 @@ export const validateSite = ({ slug, html = '' }) => {
 
   const document = complete ? content : wrapSnippet(content);
   if (Buffer.byteLength(document, 'utf8') > 500_000) throw new Error('HTML exceeds 500 KB.');
-  return { slug: clean, html: document };
+  return document;
 };
+
+export const validateSite = ({ slug, html = '' }) => ({
+  slug: cleanSlug(slug),
+  html: prepareHtml(html),
+});
