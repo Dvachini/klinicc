@@ -11,13 +11,26 @@ export const cleanSlug = (value = '') => {
   return slug;
 };
 
+const wrapSnippet = (snippet) => `<!doctype html>
+<html>
+<head>
+  <meta charset='UTF-8'>
+  <meta name='viewport' content='width=device-width, initial-scale=1.0'>
+  <style>html,body{height:100%;margin:0}iframe{display:block;width:100%;height:100%;border:0}</style>
+</head>
+<body>${snippet}</body>
+</html>`;
+
 export const validateSite = ({ slug, html = '' }) => {
   const clean = cleanSlug(slug);
+  const content = html.trim();
+  const complete = /<html[\s>]/i.test(content) && /<\/html>/i.test(content);
 
-  if (Buffer.byteLength(html, 'utf8') > 500_000) throw new Error('HTML exceeds 500 KB.');
-  if (!/<html[\s>]/i.test(html) || !/<\/html>/i.test(html)) {
-    throw new Error('Paste a complete HTML document.');
+  if (!complete && !/<[a-z][\s\S]*>/i.test(content)) {
+    throw new Error('Paste HTML or Canva embed code.');
   }
 
-  return { slug: clean, html };
+  const document = complete ? content : wrapSnippet(content);
+  if (Buffer.byteLength(document, 'utf8') > 500_000) throw new Error('HTML exceeds 500 KB.');
+  return { slug: clean, html: document };
 };

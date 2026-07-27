@@ -13,11 +13,21 @@ test('cleanSlug rejects reserved and malformed paths', () => {
   assert.throws(() => cleanSlug('../admin'), /lowercase/);
 });
 
-test('validateSite requires a complete HTML document within storage limit', () => {
-  assert.deepEqual(validateSite({ slug: 'izzuddin', html: '<!doctype html><html><body>Hi</body></html>' }), {
-    slug: 'izzuddin',
-    html: '<!doctype html><html><body>Hi</body></html>',
-  });
-  assert.throws(() => validateSite({ slug: 'izzuddin', html: '<h1>Hi</h1>' }), /complete HTML/);
-  assert.throws(() => validateSite({ slug: 'izzuddin', html: 'x'.repeat(500_001) }), /500 KB/);
+test('validateSite keeps complete Gemini HTML unchanged', () => {
+  const html = '<!doctype html><html><body>Hi</body></html>';
+  assert.deepEqual(validateSite({ slug: 'izzuddin', html }), { slug: 'izzuddin', html });
+});
+
+test('validateSite wraps Canva iframe into a responsive HTML document', () => {
+  const snippet = '<iframe src="https://www.canva.com/design/example/view?embed"></iframe>';
+  const site = validateSite({ slug: 'izzuddin', html: snippet });
+
+  assert.match(site.html, /<!doctype html>/i);
+  assert.match(site.html, /height:100%/);
+  assert.match(site.html, /https:\/\/www\.canva\.com\/design\/example\/view\?embed/);
+});
+
+test('validateSite rejects plain text and content over storage limit', () => {
+  assert.throws(() => validateSite({ slug: 'izzuddin', html: 'not html' }), /HTML or Canva embed/);
+  assert.throws(() => validateSite({ slug: 'izzuddin', html: `<div>${'x'.repeat(500_001)}</div>` }), /500 KB/);
 });
