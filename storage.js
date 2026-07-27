@@ -1,18 +1,29 @@
-import * as Minio from 'minio';
+import { DeleteObjectCommand, GetObjectCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
-const bucket = process.env.MINIO_BUCKET || 'klini-images';
-const client = new Minio.Client({
-  endPoint: process.env.MINIO_ENDPOINT || 'minio',
-  port: Number(process.env.MINIO_PORT || 9000),
-  useSSL: process.env.MINIO_USE_SSL === 'true',
-  accessKey: process.env.MINIO_ROOT_USER,
-  secretKey: process.env.MINIO_ROOT_PASSWORD,
+const bucket = process.env.GARAGE_BUCKET || 'klini-images';
+const client = new S3Client({
+  endpoint: process.env.GARAGE_ENDPOINT || 'http://garage:3900',
+  region: process.env.GARAGE_REGION || 'garage',
+  forcePathStyle: true,
+  credentials: {
+    accessKeyId: process.env.GARAGE_ACCESS_KEY,
+    secretAccessKey: process.env.GARAGE_SECRET_KEY,
+  },
 });
 
-export const ensureBucket = async () => {
-  if (!await client.bucketExists(bucket)) await client.makeBucket(bucket);
+export const ensureBucket = () => client.send(new HeadBucketCommand({ Bucket: bucket }));
+
+export const putImage = (key, buffer, contentType) => client.send(new PutObjectCommand({
+  Bucket: bucket,
+  Key: key,
+  Body: buffer,
+  ContentLength: buffer.length,
+  ContentType: contentType,
+}));
+
+export const getImage = async (key) => {
+  const response = await client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+  return response.Body;
 };
 
-export const putImage = (key, buffer, contentType) => client.putObject(bucket, key, buffer, buffer.length, { 'Content-Type': contentType });
-export const getImage = (key) => client.getObject(bucket, key);
-export const removeImage = (key) => client.removeObject(bucket, key);
+export const removeImage = (key) => client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
