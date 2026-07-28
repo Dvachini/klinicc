@@ -23,7 +23,7 @@ export default function AdminPage({ user }) {
   return (
     <main className='min-h-screen bg-[#f7f5ef] px-5 py-8 text-[#153c35] md:px-8'>
       <header className='mx-auto flex max-w-6xl items-center justify-between border-b border-[#153c35]/15 pb-6'>
-        <div><a className='font-serif text-2xl font-bold' href='/'>KLINI.CC</a><p className='mt-1 text-sm text-[#56716b]'>Admin · {user.name}</p></div>
+        <div><a className='font-serif text-2xl font-bold' href='/dashboard'>KLINI.CC</a><p className='mt-1 text-sm text-[#56716b]'>Admin · {user.name}</p></div>
         <button className='font-bold underline' type='button' onClick={logout}>Keluar</button>
       </header>
       <section className='mx-auto max-w-6xl py-12'>

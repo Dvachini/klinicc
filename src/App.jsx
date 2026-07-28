@@ -1,9 +1,12 @@
 import { useEffect, useState } from 'react';
 
 import AdminPage from './AdminPage';
+import ComingSoonPage from './ComingSoonPage';
 import DashboardPage from './DashboardPage';
 import HomePage from './HomePage';
 import LoginPage from './LoginPage';
+import ModulesPage from './ModulesPage';
+import { appHost } from './domain';
 
 
 export default function App() {
@@ -15,8 +18,12 @@ export default function App() {
   }, []);
 
   if (user === undefined) return <main className='grid min-h-screen place-items-center bg-[#f7f5ef] font-serif text-2xl text-[#153c35]'>KLINI.CC</main>;
+  if (!appHost) return <HomePage />;
   if (user?.role === 'admin') return <AdminPage user={user} />;
-  if (path === '/login') return user ? <DashboardPage user={user} /> : <LoginPage onLogin={setUser} />;
-  if (path === '/dashboard') return user ? <DashboardPage user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/login') return user ? <ModulesPage user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard') return user ? <ModulesPage user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/website') return user ? <DashboardPage user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/locum') return user ? <ComingSoonPage module='Locum' /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/appointment') return user ? <ComingSoonPage module='Appointment' /> : <LoginPage onLogin={setUser} />;
   return <HomePage user={user} />;
 }

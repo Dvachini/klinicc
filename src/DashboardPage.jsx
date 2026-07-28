@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import ImageLibrary from './ImageLibrary';
+import { publicUrl } from './domain';
 
 const example = `<!doctype html>
 <html><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>Klinik Saya</title><style>body{font-family:sans-serif;margin:0;padding:4rem 2rem;color:#17352d}main{max-width:720px;margin:auto}h1{font-size:clamp(2.5rem,8vw,5rem);line-height:.95}</style></head><body><main><p>BUKA SETIAP HARI</p><h1>Klinik Saya</h1><p>Rawatan mesra untuk seluruh keluarga.</p></main></body></html>`;
@@ -60,7 +61,11 @@ export default function DashboardPage({ user }) {
   }, [html]);
 
   const publish = async () => {
-    setStatus('Menerbitkan…');
+    const localImages = [...html.matchAll(/<img\b[^>]*\bsrc=["']([^"']+)["']/gi)]
+      .map((match) => match[1])
+      .filter((src) => !/^(https?:|data:|blob:|\/\/)/i.test(src));
+    if (localImages.length && !window.confirm(`Gambar lokal tidak boleh dimuatkan / Local images cannot load: ${localImages.join(', ')}.\n\nTerbitkan juga? / Publish anyway?`)) return;
+    setStatus('Menerbitkan… / Publishing…');
     const response = await fetch(`/api/sites/${encodeURIComponent(slug)}`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
@@ -69,7 +74,7 @@ export default function DashboardPage({ user }) {
     const data = await response.json();
     if (!response.ok) return setStatus(data.msg);
     setPublishedUrl(data.url);
-    setStatus(`Diterbitkan di klini.cc${data.url}`);
+    setStatus(`Diterbitkan / Published: ${publicUrl(data.url)}`);
   };
 
   const pasteHtml = async () => {
@@ -99,9 +104,19 @@ export default function DashboardPage({ user }) {
   };
 
   const insertImage = (image) => {
-    const imageHtml = `<img src="${location.origin}${image.url}" alt="${image.name.replace(/["<>]/g, '')}" loading="lazy">`;
-    setHtml((current) => current.includes('</body>') ? current.replace('</body>', `${imageHtml}\n</body>`) : `${current}\n${imageHtml}`);
-    setStatus('Kod gambar dimasukkan sebelum penutup body.');
+    const url = publicUrl(image.url);
+    const alt = image.name.replace(/["<>]/g, '');
+    const localImage = /(<img\b[^>]*\bsrc=)["'](?!https?:|data:|blob:|\/\/)[^"']+["']/i;
+
+    setHtml((current) => {
+      if (localImage.test(current)) {
+        setStatus('Gambar lokal pertama diganti. / First local image replaced.');
+        return current.replace(localImage, `$1"${url}"`);
+      }
+      const imageHtml = `<img src="${url}" alt="${alt}" loading="lazy">`;
+      setStatus('Kod gambar dimasukkan. / Image code inserted.');
+      return current.includes('</body>') ? current.replace('</body>', `${imageHtml}\n</body>`) : `${current}\n${imageHtml}`;
+    });
   };
 
   const logout = async () => {
@@ -112,7 +127,7 @@ export default function DashboardPage({ user }) {
   return (
     <main className='min-h-screen bg-[#f4f1e9] text-[#17352d]'>
       <header className='flex min-h-16 flex-wrap items-center justify-between gap-3 border-b border-[#17352d]/15 px-5 py-3 md:px-8'>
-        <a className='font-serif text-xl font-bold' href='/'>KLINI.CC</a>
+        <a className='font-serif text-xl font-bold' href='/dashboard'>← KLINI.CC</a>
         <div className='flex items-center gap-3 text-sm'>
           <span>{user.name}</span>
           <button className='font-bold underline' type='button' onClick={logout}>Keluar</button>
@@ -152,7 +167,7 @@ export default function DashboardPage({ user }) {
           </label>
 
           <button className='mt-5 min-h-12 rounded-xl bg-[#17352d] px-6 font-bold text-white hover:bg-[#24594f]' type='button' onClick={publish}>Terbitkan website</button>
-          {publishedUrl && <a className='mt-3 text-center text-sm font-bold underline underline-offset-4' href={publishedUrl} rel='noopener noreferrer' target='_blank'>Buka website diterbitkan</a>}
+          {publishedUrl && <a className='mt-3 text-center text-sm font-bold underline underline-offset-4' href={publicUrl(publishedUrl)} rel='noopener noreferrer' target='_blank'>Buka website diterbitkan</a>}
           <p className='mt-3 min-h-6 text-sm text-[#56716b]' role='status'>{status}</p>
         </section>
 

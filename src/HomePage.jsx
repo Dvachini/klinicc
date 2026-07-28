@@ -1,6 +1,25 @@
+import { useState } from 'react';
+
 import Shell from './Shell';
+import { appUrl } from './domain';
 
 export default function HomePage({ user }) {
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState([]);
+  const [searched, setSearched] = useState(false);
+  const [searching, setSearching] = useState(false);
+
+  const search = async (event) => {
+    event.preventDefault();
+    if (!query.trim()) return;
+    setSearching(true);
+    const response = await fetch(`/api/sites/search?q=${encodeURIComponent(query)}`);
+    const data = await response.json();
+    setResults(response.ok ? data.sites : []);
+    setSearched(true);
+    setSearching(false);
+  };
+
   return (
     <Shell user={user}>
       <main>
@@ -10,8 +29,8 @@ export default function HomePage({ user }) {
             <h1 className='max-w-3xl font-serif text-[clamp(4rem,9vw,8.2rem)] leading-[.82] tracking-[-.065em]'>Page klinik yang percuma.</h1>
             <p className='mt-9 max-w-xl text-lg leading-8 text-[#56716b]'>Ada design dari Canva, Gemini, atau HTML sendiri? Tampal, semak, dan terbitkan terus di alamat mudah seperti <strong className='text-[#153c35]'>klini.cc/izzuddin</strong>.</p>
             <div className='mt-9 flex flex-wrap gap-3'>
-              <a className='rounded-full bg-[#153c35] px-6 py-3.5 font-bold text-white hover:bg-[#24594f]' href={user ? '/dashboard' : '/login?mode=register'}>Terbitkan percuma</a>
-              <a className='rounded-full border border-[#153c35]/25 px-6 py-3.5 font-bold hover:border-[#153c35]' href='/login'>Log masuk</a>
+              <a className='rounded-full bg-[#153c35] px-6 py-3.5 font-bold text-white hover:bg-[#24594f]' href={appUrl(user ? '/dashboard' : '/login?mode=register')}>Terbitkan percuma</a>
+              <a className='rounded-full border border-[#153c35]/25 px-6 py-3.5 font-bold hover:border-[#153c35]' href={appUrl('/login')}>Log masuk</a>
             </div>
           </div>
           <div className='relative mx-auto w-full max-w-xl border-y border-[#153c35]/20 py-7'>
@@ -24,6 +43,33 @@ export default function HomePage({ user }) {
                 <span className='mt-12 inline-block rounded-full bg-[#d05a3a] px-5 py-3 font-bold text-white'>Hubungi klinik</span>
               </div>
             </div>
+          </div>
+        </section>
+        <section className='border-t border-[#153c35]/15 bg-[#fffdf8] px-5 py-20 md:px-8'>
+          <div className='mx-auto max-w-4xl'>
+            <p className='text-xs font-bold uppercase tracking-[.2em] text-[#d05a3a]'>Direktori klinik</p>
+            <h2 className='mt-4 font-serif text-5xl leading-none tracking-[-.04em] md:text-7xl'>Cari klinik.</h2>
+            <form className='mt-8 flex flex-col gap-3 sm:flex-row' onSubmit={search}>
+              <label className='sr-only' htmlFor='clinic-search'>Nama klinik atau alamat Klini</label>
+              <input id='clinic-search' className='min-h-14 flex-1 rounded-full border border-[#153c35]/20 bg-white px-6 outline-none focus:ring-2 focus:ring-[#d05a3a]' maxLength='80' placeholder='Contoh: Klinik Izzuddin' required value={query} onChange={(event) => setQuery(event.target.value)} />
+              <button className='min-h-14 rounded-full bg-[#d05a3a] px-7 font-bold text-white hover:bg-[#b84b30] disabled:opacity-60' disabled={searching} type='submit'>{searching ? 'Mencari…' : 'Cari klinik'}</button>
+            </form>
+            {searched && (
+              <div className='mt-8' aria-live='polite'>
+                {results.length ? (
+                  <ul className='grid gap-3 sm:grid-cols-2'>
+                    {results.map((clinic) => (
+                      <li key={clinic.slug}>
+                        <a className='block rounded-2xl border border-[#153c35]/15 bg-white p-5 hover:border-[#153c35]' href={clinic.url}>
+                          <strong className='block font-serif text-2xl'>{clinic.name}</strong>
+                          <span className='mt-2 block text-sm text-[#56716b]'>klini.cc/{clinic.slug}</span>
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                ) : <p className='rounded-2xl bg-[#f4f1e9] p-5'>Tiada klinik ditemui. Cuba nama atau alamat lain.</p>}
+              </div>
+            )}
           </div>
         </section>
         <section className='bg-[#153c35] px-5 py-24 text-[#f7f5ef] md:px-8'>

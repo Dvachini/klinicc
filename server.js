@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 import { getPublicSite } from './controllers/sites.js';
 import { serveImage } from './controllers/images.js';
+import { appUrl, isAppHost } from './domain.js';
 import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
 import imagesRouter from './routes/images.js';
@@ -18,6 +19,13 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const port = process.env.PORT || 3000;
 
 app.use(compression());
+app.use((req, res, next) => {
+  if (isAppHost(req.get('host'))) return next();
+  if (req.path === '/api/sites/search' || req.path.startsWith('/media/')) return next();
+  if (req.path.startsWith('/api/')) return res.status(404).json({ msg: 'Not found.' });
+  if (['/login', '/dashboard'].some((route) => req.path === route || req.path.startsWith(`${route}/`))) return res.redirect(308, appUrl(req.originalUrl));
+  return next();
+});
 app.use('/api', express.urlencoded({ extended: false, limit: '510kb' }));
 app.use('/api', express.json({ limit: '510kb' }));
 app.use('/api/auth', authRouter);
@@ -49,7 +57,7 @@ app.use((req, res, next) => {
 });
 app.use(express.static(path.join(root, 'dist')));
 app.get('/media/:id', serveImage);
-app.get('/:slug', getPublicSite);
+app.get('/:slug', (req, res, next) => isAppHost(req.get('host')) ? next() : getPublicSite(req, res, next));
 app.get('*path', (req, res) => res.sendFile(path.join(root, 'dist', 'index.html')));
 
 Promise.all([mongoose.connect(process.env.MONGODB_URI), ensureBucket()])

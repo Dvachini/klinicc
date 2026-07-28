@@ -1,4 +1,21 @@
-const reservedSlugs = new Set(['api', 'assets', 'editor', 'favicon.ico']);
+const reservedSlugs = new Set(['api', 'assets', 'dashboard', 'editor', 'favicon.ico', 'login']);
+
+export const cleanSearch = (value = '') => {
+  const query = value.trim().replace(/\s+/g, ' ');
+  if (query.length > 80) throw new Error('Search must be 80 characters or less.');
+  return query;
+};
+
+export const siteTitle = (html = '', fallback = '') => {
+  const title = html.match(/<title[^>]*>([^<]*)<\/title>/i)?.[1]?.trim();
+  if (!title) return fallback;
+  return title
+    .replaceAll('&amp;', '&')
+    .replaceAll('&lt;', '<')
+    .replaceAll('&gt;', '>')
+    .replaceAll('&quot;', '"')
+    .replaceAll('&#39;', "'");
+};
 
 export const cleanSlug = (value = '') => {
   const slug = value.trim().toLowerCase().replace(/\s+/g, '-');
@@ -22,7 +39,7 @@ const wrapSnippet = (snippet) => `<!doctype html>
 </html>`;
 
 export const prepareHtml = (html = '') => {
-  const content = html.trim();
+  const content = html.trim().replace(/[“”]/g, '"').replace(/[‘’]/g, "'");
   const complete = /<html[\s>]/i.test(content) && /<\/html>/i.test(content);
 
   if (!complete && !/<[a-z][\s\S]*>/i.test(content)) {

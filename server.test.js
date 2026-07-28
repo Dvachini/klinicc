@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { cleanSlug, prepareHtml, validateSite } from './site.js';
+import { cleanSearch, cleanSlug, siteTitle, validateSite, prepareHtml } from './site.js';
 
 test('cleanSlug accepts safe public paths', () => {
   assert.equal(cleanSlug(' Klinik Izzuddin '), 'klinik-izzuddin');
@@ -10,7 +10,15 @@ test('cleanSlug accepts safe public paths', () => {
 
 test('cleanSlug rejects reserved and malformed paths', () => {
   assert.throws(() => cleanSlug('api'), /unavailable/);
+  assert.throws(() => cleanSlug('dashboard'), /unavailable/);
   assert.throws(() => cleanSlug('../admin'), /lowercase/);
+});
+
+test('clinic search normalizes query and reads safe HTML title', () => {
+  assert.equal(cleanSearch(' Klinik Izzuddin  '), 'Klinik Izzuddin');
+  assert.equal(siteTitle('<html><head><title>Klinik &amp; Pergigian</title></head></html>', 'fallback'), 'Klinik & Pergigian');
+  assert.equal(siteTitle('<h1>No title</h1>', 'klinik-saya'), 'klinik-saya');
+  assert.throws(() => cleanSearch('x'.repeat(81)), /80/);
 });
 
 test('validateSite keeps complete Gemini HTML unchanged', () => {
@@ -37,4 +45,10 @@ test('prepareHtml accepts preview HTML without requiring a slug', () => {
   assert.match(html, /body\{color:red\}/);
   assert.match(html, /<!doctype html>/i);
   assert.throws(() => prepareHtml('plain text'), /HTML or Canva embed/);
+});
+
+test('prepareHtml normalizes smart quotes used in HTML attributes', () => {
+  const html = prepareHtml('<img src=“https://klini.cc/media/image-id” alt=“Profile”>');
+  assert.match(html, /src="https:\/\/klini\.cc\/media\/image-id"/);
+  assert.match(html, /alt="Profile"/);
 });
