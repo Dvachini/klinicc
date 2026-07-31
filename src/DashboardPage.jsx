@@ -68,7 +68,7 @@ export default function DashboardPage({ user }) {
     setStatus('Menerbitkan… / Publishing…');
     const response = await fetch(`/api/sites/${encodeURIComponent(slug)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': user.csrfToken },
       body: JSON.stringify({ html }),
     });
     const data = await response.json();
@@ -120,7 +120,7 @@ export default function DashboardPage({ user }) {
   };
 
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': user.csrfToken } });
     location.href = '/';
   };
 
@@ -155,7 +155,7 @@ export default function DashboardPage({ user }) {
                 <li>Tekan <strong>Padam HTML</strong>, kemudian <strong>Tampal HTML</strong>.</li>
               </ol>
             </details>
-            <ImageLibrary onInsert={insertImage} onStatus={setStatus} />
+            <ImageLibrary csrfToken={user.csrfToken} onInsert={insertImage} onStatus={setStatus} />
           </div>
 
           <label className='mt-7 block'>

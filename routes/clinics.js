@@ -1,0 +1,15 @@
+import express from 'express';
+import { createAppointment, listAppointments, updateAppointment } from '../controllers/appointments.js';
+import { createClinic, listClinics } from '../controllers/clinics.js';
+import { createLocum, listClinicLocums } from '../controllers/locums.js';
+import { requireCsrf, requireUser } from '../middlewares/auth.js';
+import { requireClinicManager, requireClinicMember } from '../middlewares/clinic.js';
+const router = express.Router();
+router.use(requireUser);
+router.get('/', listClinics); router.post('/', requireCsrf, createClinic);
+router.get('/:clinicId/locums', requireClinicMember, listClinicLocums);
+router.post('/:clinicId/locums', requireClinicMember, requireClinicManager, requireCsrf, createLocum);
+router.get('/:clinicId/appointments', requireClinicMember, listAppointments);
+router.post('/:clinicId/appointments', requireClinicMember, requireCsrf, createAppointment);
+router.patch('/:clinicId/appointments/:id', requireClinicMember, requireCsrf, updateAppointment);
+export default router;

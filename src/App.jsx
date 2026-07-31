@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 
 import AdminPage from './AdminPage';
-import ComingSoonPage from './ComingSoonPage';
+import ClinicPage from './ClinicPage';
 import DashboardPage from './DashboardPage';
 import HomePage from './HomePage';
 import LoginPage from './LoginPage';
@@ -23,7 +23,7 @@ export default function App() {
   if (path === '/login') return user ? <ModulesPage user={user} /> : <LoginPage onLogin={setUser} />;
   if (path === '/dashboard') return user ? <ModulesPage user={user} /> : <LoginPage onLogin={setUser} />;
   if (path === '/dashboard/website') return user ? <DashboardPage user={user} /> : <LoginPage onLogin={setUser} />;
-  if (path === '/dashboard/locum') return user ? <ComingSoonPage module='Locum' /> : <LoginPage onLogin={setUser} />;
-  if (path === '/dashboard/appointment') return user ? <ComingSoonPage module='Appointment' /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/locum') return user ? <ClinicPage module='locum' user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/appointment') return user ? <ClinicPage module='appointment' user={user} /> : <LoginPage onLogin={setUser} />;
   return <HomePage user={user} />;
 }

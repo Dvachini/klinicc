@@ -19,6 +19,7 @@ await User.findOneAndUpdate(
     passwordHash: await hashPassword(password),
     role: 'admin',
     status: 'approved',
+    emailVerified: true,
   },
   { upsert: true, runValidators: true },
 );

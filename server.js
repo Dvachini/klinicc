@@ -10,7 +10,9 @@ import { serveImage } from './controllers/images.js';
 import { appUrl, isAppHost } from './domain.js';
 import adminRouter from './routes/admin.js';
 import authRouter from './routes/auth.js';
+import clinicsRouter from './routes/clinics.js';
 import imagesRouter from './routes/images.js';
+import locumsRouter from './routes/locums.js';
 import sitesRouter from './routes/sites.js';
 import { ensureBucket } from './storage.js';
 
@@ -18,6 +20,7 @@ const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
 const port = process.env.PORT || 3000;
 
+app.set('trust proxy', 1);
 app.use(compression());
 app.use((req, res, next) => {
   if (isAppHost(req.get('host'))) return next();
@@ -29,9 +32,16 @@ app.use((req, res, next) => {
 app.use('/api', express.urlencoded({ extended: false, limit: '510kb' }));
 app.use('/api', express.json({ limit: '510kb' }));
 app.use('/api/auth', authRouter);
+app.use('/api/clinics', clinicsRouter);
+app.use('/api/locums', locumsRouter);
 app.use('/api/admin', adminRouter);
 app.use('/api/images', imagesRouter);
 app.use('/api/sites', sitesRouter);
+app.use('/api', (error, req, res, next) => {
+  if (res.headersSent) return next(error);
+  const clientError = error.status === 400 || ['CastError', 'ValidationError'].includes(error.name);
+  return res.status(clientError ? 400 : 500).json({ msg: clientError ? error.message : 'Ralat pelayan.' });
+});
 
 app.use(helmet({
   contentSecurityPolicy: {

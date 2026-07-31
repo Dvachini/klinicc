@@ -11,6 +11,8 @@
     "start": "NODE_ENV=production node --env-file-if-exists=.env server.js",
     "admin": "node --env-file-if-exists=.env scripts/create-admin.js",
     "test": "node --test *.test.js",
+    "test:e2e": "node --test tests/e2e.test.js",
+    "verify": "npm test && npm run test:e2e && npm run lint && npm run build",
     "lint": "eslint ."
   },
   "dependencies": {

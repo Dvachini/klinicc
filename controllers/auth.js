@@ -1,56 +1,17 @@
-import { canLogin, hashPassword, normalizeEmail, signSession, verifyPassword } from '../auth.js';
+import { canLogin, hashPassword, normalizeEmail, verifyPassword } from '../auth.js';
+import { sendOtp } from '../email.js';
 import { cookieName } from '../middlewares/auth.js';
-import User from '../models/User.js';
-
-const setSession = (res, userId) => res.cookie(cookieName, signSession(userId, process.env.SESSION_SECRET), {
-  httpOnly: true,
-  sameSite: 'lax',
-  secure: process.env.NODE_ENV === 'production',
-  maxAge: 7 * 24 * 60 * 60 * 1000,
-});
-
-// POST /api/auth/register
-const register = async (req, res) => {
-  try {
-    const name = String(req.body.name || '').trim();
-    if (name.length < 2 || name.length > 80) throw new Error('Nama mesti 2–80 aksara.');
-
-    await User.create({
-      name,
-      email: normalizeEmail(req.body.email),
-      passwordHash: await hashPassword(req.body.password),
-    });
-    return res.status(201).json({ msg: 'Permohonan diterima. Tunggu kelulusan admin.' });
-  } catch (error) {
-    if (error.code === 11000) return res.status(409).json({ msg: 'E-mel sudah didaftarkan.' });
-    return res.status(400).json({ msg: error.message });
-  }
-};
-
-// POST /api/auth/login
-const login = async (req, res) => {
-  try {
-    const user = await User.findOne({ email: normalizeEmail(req.body.email) });
-    if (!user || !await verifyPassword(req.body.password, user.passwordHash)) {
-      return res.status(401).json({ msg: 'E-mel atau kata laluan salah.' });
-    }
-    if (!canLogin(user)) {
-      return res.status(403).json({ msg: user.status === 'rejected' ? 'Permohonan ditolak.' : 'Akaun menunggu kelulusan admin.' });
-    }
-
-    setSession(res, user.id);
-    return res.json({ user: { name: user.name, email: user.email, role: user.role } });
-  } catch (error) {
-    return res.status(400).json({ msg: error.message });
-  }
-};
-
-// GET /api/auth/session
-const getSession = (req, res) => res.json({
-  user: { name: req.user.name, email: req.user.email, role: req.user.role },
-});
-
-// POST /api/auth/logout
-const logout = (req, res) => res.clearCookie(cookieName).status(204).end();
-
-export { getSession, login, logout, register };
+import Session from '../models/Session.js'; import User from '../models/User.js';
+import { createCsrfToken, createOtp, createSessionToken, createTotpSecret, hashToken, totpCounter, verifyOtp, verifyTotp } from '../security.js';
+const publicUser = (user, csrfToken) => ({ name: user.name, email: user.email, role: user.role, totpEnabled: user.totpEnabled, csrfToken });
+const emailMfaReady = () => Boolean(process.env.EMAIL_API_URL && process.env.EMAIL_API_TOKEN && process.env.OTP_PEPPER);
+const issueSession = async (res, user) => { const value = createSessionToken(); const csrfToken = createCsrfToken(); await Session.create({ ...value, user: user.id, csrfToken, expiresAt: new Date(Date.now() + 12 * 60 * 60 * 1000) }); res.cookie(cookieName, value.token, { httpOnly: true, sameSite: 'strict', secure: process.env.NODE_ENV === 'production', maxAge: 12 * 60 * 60 * 1000, path: '/' }); return publicUser(user, csrfToken); };
+const register = async (req, res) => { let user; try { const name=String(req.body.name||'').trim(); if(name.length<2||name.length>80) throw new Error('Nama mesti 2–80 aksara.'); const mfa=emailMfaReady(); const otp=mfa?createOtp(process.env.OTP_PEPPER):null; user=await User.create({name,email:normalizeEmail(req.body.email),passwordHash:await hashPassword(req.body.password),emailVerified:!mfa,otpHash:otp?.hash,otpExpiresAt:otp?.expiresAt}); if(otp)await sendOtp(user.email,otp.code); return res.status(201).json({verifyEmail:mfa,msg:mfa?'Kod pengesahan dihantar ke e-mel.':'Permohonan diterima. Tunggu kelulusan admin.'}); } catch(error){ if(user&&!user.emailVerified)await User.deleteOne({_id:user.id}); if(error.code===11000)return res.status(409).json({msg:'E-mel sudah didaftarkan.'}); return res.status(400).json({msg:error.message}); } };
+const verifyEmail = async (req,res) => { const user=await User.findOne({email:normalizeEmail(req.body.email)}); if(!user||user.otpAttempts>=5||!verifyOtp(req.body.code,user.otpHash,user.otpExpiresAt,process.env.OTP_PEPPER)){ if(user){user.otpAttempts+=1;await user.save();} return res.status(400).json({msg:'Kod tidak sah atau luput.'}); } user.emailVerified=true; user.otpHash=undefined; user.otpExpiresAt=undefined; user.otpAttempts=0; await user.save(); return res.json({msg:'E-mel disahkan. Tunggu kelulusan admin.'}); };
+const login = async (req,res) => { try { const user=await User.findOne({email:normalizeEmail(req.body.email)}); if(!user||!await verifyPassword(req.body.password,user.passwordHash)) return res.status(401).json({msg:'E-mel atau kata laluan salah.'}); if(emailMfaReady()&&!user.emailVerified)return res.status(403).json({msg:'Sahkan e-mel dahulu.'}); if(!canLogin(user))return res.status(403).json({msg:'Akaun belum diluluskan.'}); if(!emailMfaReady()&&!user.totpEnabled)return res.json({user:await issueSession(res,user)}); const otp=createOtp(process.env.OTP_PEPPER); const challenge=createSessionToken().token; user.loginChallengeHash=hashToken(challenge,process.env.OTP_PEPPER); user.loginOtpHash=otp.hash; user.loginChallengeExpiresAt=otp.expiresAt; await user.save(); if(user.totpEnabled)return res.json({challenge,method:'totp'}); await sendOtp(user.email,otp.code); return res.json({challenge,method:'email'}); }catch(error){return res.status(400).json({msg:error.message});} };
+const verifyLogin = async(req,res)=>{ const challengeHash=hashToken(String(req.body.challenge),process.env.OTP_PEPPER); const user=await User.findOne({loginChallengeHash:challengeHash,loginChallengeExpiresAt:{$gt:new Date()}}); if(!user)return res.status(401).json({msg:'Cabaran log masuk tidak sah.'}); const counter=user.totpEnabled?totpCounter(req.body.code,user.totpSecret):undefined; const valid=user.totpEnabled?counter!==undefined:verifyOtp(req.body.code,user.loginOtpHash,user.loginChallengeExpiresAt,process.env.OTP_PEPPER); if(!valid)return res.status(401).json({msg:'Kod tidak sah.'}); const query={_id:user.id,loginChallengeHash:challengeHash,loginChallengeExpiresAt:{$gt:new Date()}}; if(user.totpEnabled)query.$or=[{lastTotpCounter:{$exists:false}},{lastTotpCounter:{$lt:counter}}]; const consumed=await User.findOneAndUpdate(query,{$unset:{loginChallengeHash:1,loginOtpHash:1,loginChallengeExpiresAt:1},...(user.totpEnabled?{$set:{lastTotpCounter:counter}}:{})},{new:true}); if(!consumed)return res.status(401).json({msg:'Kod atau cabaran sudah digunakan.'}); return res.json({user:await issueSession(res,consumed)});};
+const getSession=(req,res)=>res.json({user:publicUser(req.user,req.session.csrfToken)});
+const setupTotp=async(req,res)=>{ if(req.user.totpEnabled)return res.status(409).json({msg:'TOTP sudah aktif.'}); const created=createTotpSecret(); const updated=await User.findOneAndUpdate({_id:req.user.id,totpEnabled:false,$or:[{totpSecret:{$exists:false}},{totpSecret:null}]},{$set:{totpSecret:created}},{new:true}); const user=updated||await User.findById(req.user.id); if(user.totpEnabled)return res.status(409).json({msg:'TOTP sudah aktif.'}); const secret=user.totpSecret; return res.json({secret,uri:`otpauth://totp/KLINI.CC:${encodeURIComponent(user.email)}?secret=${secret}&issuer=KLINI.CC`}); };
+const enableTotp=async(req,res)=>{if(!req.user.totpSecret||!verifyTotp(req.body.code,req.user.totpSecret))return res.status(400).json({msg:'Kod TOTP tidak sah.'});req.user.totpEnabled=true;await req.user.save();return res.json({msg:'TOTP diaktifkan.'});};
+const logout=async(req,res)=>{await Session.deleteOne({_id:req.session.id});return res.clearCookie(cookieName,{path:'/'}).status(204).end();};
+export {enableTotp,getSession,login,logout,register,setupTotp,verifyEmail,verifyLogin};

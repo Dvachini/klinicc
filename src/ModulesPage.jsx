@@ -1,3 +1,5 @@
+import SecurityPanel from './SecurityPanel';
+
 const modules = [
   {
     name: 'Make Your Website',
@@ -10,19 +12,21 @@ const modules = [
     name: 'Locum',
     description: 'Cari atau iklankan kekosongan locum untuk klinik.',
     href: '/dashboard/locum',
-    action: 'Lihat modul',
+    action: 'Cari atau cipta locum',
+    available: true,
   },
   {
     name: 'Appointment',
     description: 'Urus permohonan janji temu pesakit dalam satu tempat.',
     href: '/dashboard/appointment',
-    action: 'Lihat modul',
+    action: 'Urus appointment',
+    available: true,
   },
 ];
 
 export default function ModulesPage({ user }) {
   const logout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
+    await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': user.csrfToken } });
     location.href = '/';
   };
 
@@ -49,6 +53,7 @@ export default function ModulesPage({ user }) {
             </article>
           ))}
         </div>
+        <SecurityPanel user={user} />
       </section>
     </main>
   );

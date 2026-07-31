@@ -4,7 +4,7 @@ import { publicUrl } from './domain';
 
 const formatSize = (bytes) => `${Math.max(1, Math.round(bytes / 1024))} KB`;
 
-export default function ImageLibrary({ onInsert, onStatus }) {
+export default function ImageLibrary({ csrfToken, onInsert, onStatus }) {
   const [images, setImages] = useState([]);
   const [uploading, setUploading] = useState(false);
   const [language, setLanguage] = useState('ms');
@@ -28,7 +28,7 @@ export default function ImageLibrary({ onInsert, onStatus }) {
     onStatus(english ? 'Processing image…' : 'Memproses gambar…');
     const body = new FormData();
     body.append('image', file);
-    const response = await fetch('/api/images', { method: 'POST', body });
+    const response = await fetch('/api/images', { method: 'POST', headers: { 'X-CSRF-Token': csrfToken }, body });
     const data = await response.json();
     setUploading(false);
     event.target.value = '';
@@ -49,7 +49,7 @@ export default function ImageLibrary({ onInsert, onStatus }) {
 
   const remove = async (image) => {
     if (!window.confirm(english ? `Delete ${image.name}? HTML using this image will break.` : `Padam ${image.name}? HTML yang menggunakan gambar ini akan rosak.`)) return;
-    const response = await fetch(`/api/images/${image.id}`, { method: 'DELETE' });
+    const response = await fetch(`/api/images/${image.id}`, { method: 'DELETE', headers: { 'X-CSRF-Token': csrfToken } });
     if (!response.ok) return onStatus(english ? 'Image could not be deleted.' : 'Gambar tidak dapat dipadam.');
     setImages((current) => current.filter((item) => item.id !== image.id));
     onStatus(english ? 'Image deleted.' : 'Gambar dipadam.');

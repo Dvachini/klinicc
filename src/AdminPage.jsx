@@ -11,14 +11,14 @@ export default function AdminPage({ user }) {
   const decide = async (id, decision) => {
     setSavingId(id);
     setStatus('Menyimpan…');
-    const response = await fetch(`/api/admin/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ status: decision }) });
+    const response = await fetch(`/api/admin/users/${id}`, { method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-CSRF-Token': user.csrfToken }, body: JSON.stringify({ status: decision }) });
     const data = await response.json();
     setStatus(response.ok ? 'Keputusan disimpan.' : data.msg);
     if (response.ok) await load();
     setSavingId(null);
   };
 
-  const logout = async () => { await fetch('/api/auth/logout', { method: 'POST' }); location.href = '/'; };
+  const logout = async () => { await fetch('/api/auth/logout', { method: 'POST', headers: { 'X-CSRF-Token': user.csrfToken } }); location.href = '/'; };
 
   return (
     <main className='min-h-screen bg-[#f7f5ef] px-5 py-8 text-[#153c35] md:px-8'>
