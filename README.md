@@ -335,6 +335,48 @@ Ahli klinik boleh mencipta, melihat, dan mengemas kini appointment. Status terse
 - `completed`;
 - `cancelled`.
 
+### EMR pilot
+
+Buka `/dashboard/emr` selepas login. Pilih klinik, kemudian:
+
+1. Daftar pesakit.
+2. Cari pesakit menggunakan nama, telefon, atau MRN.
+3. Buka rekod pesakit.
+4. Tetapkan status gigi kekal FDI dan simpan carta.
+5. Tambah nota klinikal dengan penilaian dan pelan rawatan.
+6. Rekod bayaran dan lihat jumlah serta sejarah.
+
+API EMR kekal dalam skop klinik dan memerlukan sesi login. Nota klinikal dan bayaran bersifat append-only dalam slice pertama ini. Carta gigi menyimpan snapshot terkini.
+
+Ini masih EMR development pilot. Guna pesakit palsu dahulu. Sebelum guna data klinikal sebenar, tambah audit log, kunci nota dan amendment, role permissions, encrypted backups, restore testing, retention rules, consent/privacy workflow, dan semakan PDPA Malaysia. Borang bayaran hanya merekod bayaran; ia tidak menyimpan nombor kad atau memproses payment gateway.
+
+### AI Ops (pembantu kaunter)
+
+Idea asal: "klinik dijalankan oleh AI agents" (SkillTree). Di sini setiap "agent" ialah satu **skill** kecil. AI **hanya sediakan draf**; staf kaunter semak, ubah jika perlu, luluskan, kemudian hantar sendiri melalui WhatsApp. Tiada mesej dihantar secara automatik.
+
+Buka `/dashboard/ops` selepas login. Ada 4 tab:
+
+1. **Konteks** (owner/admin sahaja ubah): fakta yang AI dibenarkan guna, iaitu nada, penutup mesej, waktu operasi, senarai harga (`Scaling = 80`), slot temujanji (`09:00, 10:00`), hari bekerja, kata kunci rujuk doktor, nota lawatan pertama, pautan cerita bergambar untuk kanak-kanak, dan 3 contoh mesej sebenar staf. Isi ini dahulu.
+2. **Jana**:
+   - **Balas WhatsApp**: tampal mesej pesakit. Draf akan sebut harga dari senarai sahaja dan cadangkan 3 slot kosong terdekat.
+   - **Panggilan tak berjawab**: masukkan nombor telefon. Draf susulan WhatsApp disediakan.
+   - **Recall 6 bulan**: cari pesakit EMR yang appointment terakhir berstatus `completed` lebih 6 bulan lalu dan tiada temujanji akan datang. Adik-beradik (nombor telefon sama) digabung dalam satu mesej dengan slot berturut.
+   - **Lawatan pertama**: temujanji 7 hari akan datang untuk pesakit baharu. Termasuk pautan cerita bergambar untuk kanak-kanak bawah 12 tahun.
+3. **Draf**: semak, edit, **Luluskan** atau **Tolak**. Selepas lulus, tekan **Buka WhatsApp** (pautan `wa.me` siap berisi mesej), kemudian **Tanda dihantar**.
+4. **Log**: setiap run direkod (berapa draf, berapa perlu perhatian, berapa dilangkau).
+
+Peraturan keselamatan dalam kod:
+
+- Status draf hanya bergerak ke depan: `draft → approved → sent`, atau `rejected`. Isi draf dikunci selepas lulus.
+- Mesej yang sebut `bengkak`, `berdarah`, `demam`, `aduan` dan kata kunci klinik ditanda **Rujuk doktor**.
+- Soalan harga yang tiada dalam senarai ditanda supaya staf sahkan. AI tidak boleh reka harga.
+- Recall dan lawatan pertama tidak menjana draf berganda (index unik `sourceKey`).
+- Recall memadankan pesakit EMR dengan appointment melalui **nama + telefon** kerana model `Appointment` belum ada rujukan `patient`.
+
+LLM adalah pilihan. Tanpa `OPS_LLM_URL` dan `OPS_LLM_MODEL`, draf dibina dari templat (tiada data keluar dari server). Jika diset (mana-mana gateway OpenAI-compatible, cth self-host), hanya mesej pesakit dan konteks klinik dihantar. Tiada rekod EMR dihantar. Output LLM ditolak dan diganti templat jika ia menyebut amaun RM yang tiada dalam senarai harga.
+
+Pengesahan sebelum guna data sebenar adalah sama seperti EMR: PDPA, notis privasi kepada pesakit, dan semakan garis panduan iklan Majlis Pergigian Malaysia untuk mesej promosi.
+
 ---
 
 ## 6. Struktur folder
@@ -451,6 +493,30 @@ Semua API bermula dengan `/api`.
 | `POST` | `/api/clinics/:clinicId/appointments` | Cipta appointment |
 | `PATCH` | `/api/clinics/:clinicId/appointments/:id` | Kemas kini appointment |
 
+### EMR
+
+| Method | Laluan | Fungsi |
+|---|---|---|
+| `GET` | `/api/clinics/:clinicId/emr/patients?q=` | Cari pesakit |
+| `POST` | `/api/clinics/:clinicId/emr/patients` | Daftar pesakit |
+| `GET` | `/api/clinics/:clinicId/emr/patients/:patientId` | Baca rekod lengkap |
+| `PUT` | `/api/clinics/:clinicId/emr/patients/:patientId/chart` | Simpan carta gigi |
+| `POST` | `/api/clinics/:clinicId/emr/patients/:patientId/notes` | Tambah nota klinikal |
+| `POST` | `/api/clinics/:clinicId/emr/patients/:patientId/payments` | Rekod bayaran |
+
+### AI Ops
+
+| Method | Laluan | Fungsi |
+|---|---|---|
+| `GET` | `/api/clinics/:clinicId/ops/context` | Baca konteks klinik |
+| `PUT` | `/api/clinics/:clinicId/ops/context` | Simpan konteks (owner/admin) |
+| `GET` | `/api/clinics/:clinicId/ops/drafts?status=draft` | Senarai draf ikut status |
+| `POST` | `/api/clinics/:clinicId/ops/drafts/reply` | Draf balas WhatsApp / panggilan tak berjawab |
+| `PATCH` | `/api/clinics/:clinicId/ops/drafts/:draftId` | Edit, lulus, tolak, tanda dihantar |
+| `POST` | `/api/clinics/:clinicId/ops/runs/recall` | Jana draf recall 6 bulan |
+| `POST` | `/api/clinics/:clinicId/ops/runs/first-visit` | Jana draf lawatan pertama |
+| `GET` | `/api/clinics/:clinicId/ops/runs` | Log run |
+
 ### Laman dan imej
 
 | Method | Laluan | Fungsi |
@@ -486,6 +552,9 @@ MongoDB menyimpan koleksi berdasarkan model berikut:
 | `Membership` | Hubungan user dengan clinic dan role clinic |
 | `Locum` | Masa, kadar, nota, status, pemohon |
 | `Appointment` | Pesakit, telefon, masa, sebab, status |
+| `OpsContext` | Fakta klinik untuk AI Ops: harga, slot, nada, contoh mesej |
+| `OpsDraft` | Draf mesej, flag, status semakan, siapa luluskan |
+| `OpsRun` | Log setiap run skill |
 | Laman/site | Slug dan HTML laman klinik |
 | Imej | Metadata imej; fail sebenar berada dalam object storage |
 
