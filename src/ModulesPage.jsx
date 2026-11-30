@@ -29,6 +29,13 @@ const modules = [
     action: 'Buka EMR',
     available: true,
   },
+  {
+    name: 'AI Ops',
+    description: 'Draf balas WhatsApp, recall 6 bulan, dan pek lawatan pertama. Staf kaunter luluskan.',
+    href: '/dashboard/ops',
+    action: 'Buka pembantu kaunter',
+    available: true,
+  },
 ];
 
 export default function ModulesPage({ user }) {

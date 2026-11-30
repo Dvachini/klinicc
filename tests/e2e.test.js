@@ -157,6 +157,58 @@ test('clinic, locum, and appointment data stay scoped', async () => {
   assert.equal(record.data.paidTotal, 50);
 });
 
+test('AI ops drafts stay clinic scoped, need approval, and dedupe runs', async () => {
+  const blocked = await request(`/api/clinics/${clinicId}/ops/drafts`, { cookie: userCookie });
+  assert.equal(blocked.response.status, 403);
+  const noCsrf = await request(`/api/clinics/${clinicId}/ops/context`, { cookie: adminCookie, method: 'PUT', body: JSON.stringify({}) });
+  assert.equal(noCsrf.response.status, 403);
+  const badContext = await request(`/api/clinics/${clinicId}/ops/context`, { cookie: adminCookie, csrf: adminCsrf, method: 'PUT', body: JSON.stringify({ slotTimes: ['99:99'] }) });
+  assert.equal(badContext.response.status, 400);
+  const context = await request(`/api/clinics/${clinicId}/ops/context`, { cookie: adminCookie, csrf: adminCsrf, method: 'PUT', body: JSON.stringify({ signOff: 'Terima kasih, Klinik Aman', hours: '9am–5pm', prices: [{ item: 'Scaling', price: '80' }], slotTimes: ['09:00', '10:00'], workDays: [0, 1, 2, 3, 4, 5, 6] }) });
+  assert.equal(context.response.status, 200);
+  assert.equal(context.data.context.prices[0].priceCents, 8000);
+
+  const reply = await request(`/api/clinics/${clinicId}/ops/drafts/reply`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ message: 'Berapa harga scaling? gigi bengkak', patientName: 'Puan Aina', phone: '0123456789' }) });
+  assert.equal(reply.response.status, 201);
+  assert.match(reply.data.draft.body, /RM80\.00/);
+  assert.ok(reply.data.draft.flags.some((flag) => flag.includes('bengkak')));
+  assert.ok(reply.data.draft.waUrl.startsWith('https://wa.me/60123456789?text='));
+  const draftId = reply.data.draft._id;
+  const skipApproval = await request(`/api/clinics/${clinicId}/ops/drafts/${draftId}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'sent' }) });
+  assert.equal(skipApproval.response.status, 400);
+  const approved = await request(`/api/clinics/${clinicId}/ops/drafts/${draftId}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'approved', body: 'Salam Puan Aina, scaling RM80.00. Doktor akan semak bengkak.' }) });
+  assert.equal(approved.response.status, 200);
+  assert.ok(approved.data.draft.reviewedBy);
+  const lockedBody = await request(`/api/clinics/${clinicId}/ops/drafts/${draftId}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ body: 'ubah lepas lulus' }) });
+  assert.equal(lockedBody.response.status, 400);
+  const sent = await request(`/api/clinics/${clinicId}/ops/drafts/${draftId}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'sent' }) });
+  assert.equal(sent.data.draft.status, 'sent');
+  const sentList = await request(`/api/clinics/${clinicId}/ops/drafts?status=sent`, { cookie: adminCookie });
+  assert.equal(sentList.data.drafts.length, 1);
+  assert.equal(sentList.response.headers.get('cache-control'), 'no-store');
+
+  const oldVisit = await request(`/api/clinics/${clinicId}/appointments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ patientName: 'Pesakit EMR', patientPhone: '01122334455', startsAt: new Date(Date.now() - 200 * 86_400_000).toISOString() }) });
+  await request(`/api/clinics/${clinicId}/appointments/${oldVisit.data.appointment._id}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'completed' }) });
+  const recall = await request(`/api/clinics/${clinicId}/ops/runs/recall`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST' });
+  assert.equal(recall.response.status, 201);
+  assert.equal(recall.data.run.handled, 1);
+  assert.equal(recall.data.drafts[0].patientName, 'Pesakit EMR');
+  const recallAgain = await request(`/api/clinics/${clinicId}/ops/runs/recall`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST' });
+  assert.equal(recallAgain.data.run.handled, 0);
+
+  await request(`/api/clinics/${clinicId}/appointments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ patientName: 'Adik Baru', patientPhone: '0191112222', startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString() }) });
+  const firstVisit = await request(`/api/clinics/${clinicId}/ops/runs/first-visit`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST' });
+  assert.equal(firstVisit.response.status, 201);
+  assert.equal(firstVisit.data.drafts.length, 1);
+  assert.equal(firstVisit.data.drafts[0].patientName, 'Adik Baru');
+
+  const runs = await request(`/api/clinics/${clinicId}/ops/runs`, { cookie: adminCookie });
+  assert.equal(runs.data.runs.length, 4);
+  const otherClinic = await request('/api/clinics', { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ name: 'Klinik Lain', city: 'Kuantan', state: 'Pahang' }) });
+  const crossClinic = await request(`/api/clinics/${otherClinic.data.clinic._id}/ops/drafts/${draftId}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'rejected' }) });
+  assert.equal(crossClinic.response.status, 404);
+});
+
 test('TOTP cannot be overwritten after activation and remains usable without email provider', async () => {
   const setupRequests = await Promise.all([
     request('/api/auth/totp/setup', { cookie: userCookie, csrf: userCsrf, method: 'POST' }),

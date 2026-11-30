@@ -7,6 +7,7 @@ import EmrPage from './EmrPage';
 import HomePage from './HomePage';
 import LoginPage from './LoginPage';
 import ModulesPage from './ModulesPage';
+import OpsPage from './OpsPage';
 import { appHost } from './domain';
 
 
@@ -27,5 +28,6 @@ export default function App() {
   if (path === '/dashboard/locum') return user ? <ClinicPage module='locum' user={user} /> : <LoginPage onLogin={setUser} />;
   if (path === '/dashboard/appointment') return user ? <ClinicPage module='appointment' user={user} /> : <LoginPage onLogin={setUser} />;
   if (path === '/dashboard/emr') return user ? <EmrPage user={user} /> : <LoginPage onLogin={setUser} />;
+  if (path === '/dashboard/ops') return user ? <OpsPage user={user} /> : <LoginPage onLogin={setUser} />;
   return <HomePage user={user} />;
 }
