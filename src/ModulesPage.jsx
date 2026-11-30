@@ -22,6 +22,13 @@ const modules = [
     action: 'Urus appointment',
     available: true,
   },
+  {
+    name: 'EMR',
+    description: 'Daftar pesakit, carta gigi, nota klinikal, dan bayaran.',
+    href: '/dashboard/emr',
+    action: 'Buka EMR',
+    available: true,
+  },
 ];
 
 export default function ModulesPage({ user }) {
@@ -42,7 +49,7 @@ export default function ModulesPage({ user }) {
       <section className='mx-auto max-w-7xl px-5 py-16 md:px-8 md:py-24'>
         <p className='text-xs font-bold uppercase tracking-[.2em] text-[#d05a3a]'>Dashboard</p>
         <h1 className='mt-4 max-w-3xl font-serif text-5xl leading-none tracking-[-.04em] md:text-7xl'>Alat digital untuk klinik anda.</h1>
-        <div className='mt-12 grid gap-5 md:grid-cols-3'>
+        <div className='mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-4'>
           {modules.map((module, index) => (
             <article className='flex min-h-72 flex-col rounded-3xl border border-[#17352d]/15 bg-white p-7' key={module.name}>
               <span className='text-sm font-bold text-[#d05a3a]'>0{index + 1}</span>

@@ -93,6 +93,8 @@ test('clinic, locum, and appointment data stay scoped', async () => {
 
   const blocked = await request(`/api/clinics/${clinicId}/appointments`, { cookie: userCookie });
   assert.equal(blocked.response.status, 403);
+  const blockedEmr = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: userCookie });
+  assert.equal(blockedEmr.response.status, 403);
 
   const locum = await request(`/api/clinics/${clinicId}/locums`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ title: 'Locum Sabtu', startsAt: '2030-01-01T08:00:00.000Z', endsAt: '2030-01-01T12:00:00.000Z', rate: 50, notes: 'Empat jam' }) });
   assert.equal(locum.response.status, 201);
@@ -108,6 +110,51 @@ test('clinic, locum, and appointment data stay scoped', async () => {
   const updated = await request(`/api/clinics/${clinicId}/appointments/${appointment.data.appointment._id}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ status: 'confirmed' }) });
   assert.equal(updated.response.status, 200);
   assert.equal(updated.data.appointment.status, 'confirmed');
+
+  const patient = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ name: 'Pesakit EMR', phone: '01122334455', dateOfBirth: '1990-01-02', allergies: 'Penicillin' }) });
+  assert.equal(patient.response.status, 201);
+  const patientId = patient.data.patient._id;
+  const invalidDob = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ name: 'Tarikh Salah', phone: '01122334455', dateOfBirth: '2023-02-31' }) });
+  assert.equal(invalidDob.response.status, 400);
+  const malformedJson = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: '{' });
+  assert.equal(malformedJson.response.status, 400);
+  assert.equal(malformedJson.data.msg, 'JSON tidak sah.');
+  const oversized = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ name: 'x'.repeat(523_000) }) });
+  assert.equal(oversized.response.status, 413);
+  assert.equal(oversized.data.msg, 'Permintaan terlalu besar.');
+  const rejectedPatientCsrf = await request(`/api/clinics/${clinicId}/emr/patients`, { cookie: adminCookie, method: 'POST', body: JSON.stringify({ name: 'Pesakit Tanpa CSRF', phone: '01122334455' }) });
+  assert.equal(rejectedPatientCsrf.response.status, 403);
+  const patientList = await request(`/api/clinics/${clinicId}/emr/patients?q=Pesakit%20EMR`, { cookie: adminCookie });
+  assert.equal(patientList.response.status, 200);
+  assert.equal(patientList.data.patients[0]._id, patientId);
+  assert.deepEqual(Object.keys(patientList.data.patients[0]).sort(), ['_id', 'medicalRecordNumber', 'name', 'phone']);
+  assert.equal(patientList.response.headers.get('cache-control'), 'no-store');
+  const escapedSearch = await request(`/api/clinics/${clinicId}/emr/patients?q=${encodeURIComponent('[')}`, { cookie: adminCookie });
+  assert.equal(escapedSearch.response.status, 200);
+
+  const malformedChart = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/chart`, { cookie: adminCookie, csrf: adminCsrf, method: 'PUT', body: JSON.stringify({ teeth: [null] }) });
+  assert.equal(malformedChart.response.status, 400);
+  const chart = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/chart`, { cookie: adminCookie, csrf: adminCsrf, method: 'PUT', body: JSON.stringify({ teeth: [{ tooth: '36', status: 'caries', surfaces: ['O'], note: 'Caries occlusal' }] }) });
+  assert.equal(chart.response.status, 200);
+  assert.equal(chart.data.chart.teeth[0].status, 'caries');
+  const note = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/notes`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ assessment: 'Karies gigi 36', plan: 'Restorasi komposit' }) });
+  assert.equal(note.response.status, 201);
+  const payment = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/payments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ amount: 50, method: 'cash', description: 'Deposit' }) });
+  assert.equal(payment.response.status, 201);
+  const booleanPayment = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/payments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ amount: true, method: 'cash' }) });
+  assert.equal(booleanPayment.response.status, 400);
+  const cardPayment = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/payments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ amount: 10, method: 'card', description: 'Visa 4111 1111 1111 1111' }) });
+  assert.equal(cardPayment.response.status, 400);
+  const dottedCard = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/payments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ amount: 10, method: 'card', description: 'Visa 4111.1111.1111.1111' }) });
+  assert.equal(dottedCard.response.status, 400);
+  const cvvPayment = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/payments`, { cookie: adminCookie, csrf: adminCsrf, method: 'POST', body: JSON.stringify({ amount: 10, method: 'card', reference: 'CVV is 123' }) });
+  assert.equal(cvvPayment.response.status, 400);
+  const editNote = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}/notes/${note.data.note._id}`, { cookie: adminCookie, csrf: adminCsrf, method: 'PATCH', body: JSON.stringify({ assessment: 'Changed' }) });
+  assert.equal(editNote.response.status, 404);
+  const record = await request(`/api/clinics/${clinicId}/emr/patients/${patientId}`, { cookie: adminCookie });
+  assert.equal(record.response.status, 200);
+  assert.equal(record.data.notes.length, 1);
+  assert.equal(record.data.paidTotal, 50);
 });
 
 test('TOTP cannot be overwritten after activation and remains usable without email provider', async () => {
